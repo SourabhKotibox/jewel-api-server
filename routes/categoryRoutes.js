@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { protect, adminOnly, staffWrite } from "../middleware/auth.js";
+import { protect, adminOnly, staffWrite, optionalProtect } from "../middleware/auth.js";
 import { upload } from "../middleware/upload.js";
 import {
   getCategories,
@@ -12,8 +12,8 @@ import {
 
 const router = Router();
 
-router.get("/", getCategories);
-router.get("/:id", getCategory);
+router.get("/", optionalProtect, getCategories);
+router.get("/:id", optionalProtect, getCategory);
 router.post("/", protect, adminOnly, staffWrite, upload.single("img"), createCategory);
 router.put("/:id", protect, adminOnly, staffWrite, upload.single("img"), updateCategory);
 router.delete("/:id", protect, adminOnly, staffWrite, deleteCategory);

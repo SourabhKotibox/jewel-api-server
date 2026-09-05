@@ -82,6 +82,10 @@ export async function optionalProtect(req, res, next) {
 }
 
 /** Admin panel JWT — staff roles only */
+export function isStaffRequest(req) {
+  return Boolean(req.user && ADMIN_ROLES.includes(req.user.role) && req.portal === "admin");
+}
+
 export function adminOnly(req, res, next) {
   if (!req.user || !ADMIN_ROLES.includes(req.user.role)) {
     return res.status(403).json({ message: "Admin access required" });

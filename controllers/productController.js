@@ -1,5 +1,7 @@
+import mongoose from "mongoose";
 import Product from "../models/Product.js";
 import Category from "../models/Category.js";
+import { isStaffRequest } from "../middleware/auth.js";
 import { fileUrl } from "../middleware/upload.js";
 import { syncProductInventory, mapToObject } from "../utils/inventorySync.js";
 import { getSettingValue } from "../services/settingsCache.js";
@@ -76,6 +78,15 @@ function escapeRe(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function toObjectId(id) {
+  if (!id) return null;
+  if (typeof id === "object") return id;
+  if (typeof id === "string" && mongoose.isValidObjectId(id)) {
+    return new mongoose.Types.ObjectId(id);
+  }
+  return null;
+}
+
 function coerceBool(v) {
   if (typeof v === "boolean") return v;
   if (v === "true" || v === "1") return true;
@@ -142,10 +153,10 @@ function normalizeProductBody(body, req) {
 
   if (next.categoryId === "") next.categoryId = null;
   if (Array.isArray(next.categoryIds)) {
-    next.categoryIds = next.categoryIds.map((id) => (typeof id === "string" ? new (require("mongoose").Types.ObjectId)(id) : id));
+    next.categoryIds = next.categoryIds.map(toObjectId).filter(Boolean);
     next.categoryId = next.categoryIds[0] || null;
   } else if (Array.isArray(next.categoryId)) {
-    next.categoryIds = next.categoryId.map((id) => (typeof id === "string" ? new (require("mongoose").Types.ObjectId)(id) : id));
+    next.categoryIds = next.categoryId.map(toObjectId).filter(Boolean);
     next.categoryId = next.categoryIds[0] || null;
   } else if (next.categoryId && !Array.isArray(next.categoryId)) {
     next.categoryIds = [next.categoryId];
@@ -268,8 +279,8 @@ export async function getProducts(req, res, next) {
     if (req.query.minPrice) filter.price = { ...(filter.price || {}), $gte: Number(req.query.minPrice) };
     if (req.query.maxPrice) filter.price = { ...(filter.price || {}), $lte: Number(req.query.maxPrice) };
 
-    // Storefront: hide drafts unless admin asks for all
-    const wantAll = req.query.all === "1" || req.query.admin === "1";
+    // Storefront: hide drafts unless an authenticated admin asks for all
+    const wantAll = isStaffRequest(req) && (req.query.all === "1" || req.query.admin === "1");
     if (!wantAll) {
       filter.status = { $in: ["Active", "Out of Stock"] };
     } else if (req.query.status && req.query.status !== "All") {
@@ -291,7 +302,7 @@ export async function getProduct(req, res, next) {
       (await Product.findOne({ slug: req.params.id })) ||
       (await Product.findById(req.params.id).catch(() => null));
     if (!product) return res.status(404).json({ message: "Product not found" });
-    if (product.status === "Draft" && req.query.admin !== "1") {
+    if (product.status === "Draft" && !isStaffRequest(req)) {
       return res.status(404).json({ message: "Product not found" });
     }
     const rates = await loadMetalRates();

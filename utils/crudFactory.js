@@ -2,7 +2,7 @@
  * Generic CRUD controller + router factory for admin entities.
  */
 import { Router } from "express";
-import { protect, adminOnly, staffWrite } from "../middleware/auth.js";
+import { protect, adminOnly, staffWrite, optionalProtect, isStaffRequest } from "../middleware/auth.js";
 
 export function createCrudController(Model, { searchFields = [], mapDoc, idField, lookupFields = [], publicStatus } = {}) {
   const toJson = (doc) => {
@@ -61,9 +61,10 @@ export function createCrudController(Model, { searchFields = [], mapDoc, idField
             [f]: { $regex: q, $options: "i" },
           }));
         }
-        if (req.query.status && req.query.status !== "All") {
+        const staff = isStaffRequest(req);
+        if (req.query.status && req.query.status !== "All" && staff) {
           filter.status = req.query.status;
-        } else if (publicStatus && !req.headers.authorization) {
+        } else if (publicStatus && !staff) {
           filter.status = publicStatus;
         }
         const rows = await Model.find(filter).sort({ createdAt: -1, _id: -1 });
@@ -86,6 +87,9 @@ export function createCrudController(Model, { searchFields = [], mapDoc, idField
           }
         }
         if (!row) return res.status(404).json({ message: "Not found" });
+        if (publicStatus && !isStaffRequest(req) && row.status && row.status !== publicStatus) {
+          return res.status(404).json({ message: "Not found" });
+        }
         res.json(toJson(row));
       } catch (err) {
         next(err);
@@ -157,10 +161,10 @@ export function createCrudRouter(Model, options = {}) {
   const router = Router();
   const { publicList = false, publicGet = false } = options;
 
-  if (publicList) router.get("/", ctrl.list);
+  if (publicList) router.get("/", optionalProtect, ctrl.list);
   else router.get("/", protect, adminOnly, ctrl.list);
 
-  if (publicGet) router.get("/:id", ctrl.getOne);
+  if (publicGet) router.get("/:id", optionalProtect, ctrl.getOne);
   else router.get("/:id", protect, adminOnly, ctrl.getOne);
 
   router.post("/", protect, adminOnly, staffWrite, ctrl.create);

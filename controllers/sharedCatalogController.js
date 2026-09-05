@@ -16,6 +16,10 @@ function createToken() {
   return crypto.randomBytes(16).toString("base64url");
 }
 
+function createNonce() {
+  return crypto.randomBytes(8).toString("hex");
+}
+
 function createPasscode() {
   const bytes = crypto.randomBytes(6);
   let out = "";
@@ -119,7 +123,7 @@ function signShareAccess(doc) {
   const ms = new Date(doc.passcodeExpiresAt).getTime() - Date.now();
   const seconds = Math.max(60, Math.floor(ms / 1000));
   return jwt.sign(
-    { typ: "share", token: doc.token, catalogId: String(doc._id) },
+    { typ: "share", token: doc.token, catalogId: String(doc._id), nonce: doc.accessNonce || "" },
     JWT_SECRET,
     { expiresIn: seconds }
   );
@@ -178,6 +182,7 @@ export async function createSharedCatalog(req, res, next) {
       passcodeHash: await bcrypt.hash(passcode, 10),
       passcodeExpiresAt: new Date(Date.now() + PASSCODE_TTL_MS),
       isActive: true,
+      accessNonce: createNonce(),
       failedAttempts: 0,
       createdBy: req.user?._id || null,
     });
@@ -226,6 +231,7 @@ export async function regeneratePasscode(req, res, next) {
     const passcode = createPasscode();
     doc.passcodeHash = await bcrypt.hash(passcode, 10);
     doc.passcodeExpiresAt = new Date(Date.now() + PASSCODE_TTL_MS);
+    doc.accessNonce = createNonce();
     doc.failedAttempts = 0;
     doc.isActive = true;
     await doc.save();
@@ -241,6 +247,7 @@ export async function revokeSharedCatalog(req, res, next) {
     const doc = await findAdminCatalog(req.params.id);
     if (!doc) return res.status(404).json({ message: "Shared catalog not found" });
     doc.isActive = false;
+    doc.accessNonce = createNonce();
     await doc.save();
     res.json(adminView(doc));
   } catch (err) {
@@ -330,6 +337,9 @@ export async function getUnlockedCatalog(req, res, next) {
     const doc = await SharedCatalog.findOne({ token: req.params.token });
     if (!doc || doc.isActive === false) {
       return res.status(404).json({ message: UNAVAILABLE });
+    }
+    if (doc.accessNonce && payload.nonce !== doc.accessNonce) {
+      return res.status(403).json({ message: "Passcode required to view this collection." });
     }
     if (isExpired(doc)) {
       return res.status(410).json({

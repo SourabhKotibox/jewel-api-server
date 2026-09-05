@@ -10,6 +10,7 @@ const sharedCatalogSchema = new mongoose.Schema(
     passcodeHash: { type: String, required: true },
     passcodeExpiresAt: { type: Date, required: true },
     isActive: { type: Boolean, default: true },
+    accessNonce: { type: String, default: "" },
     failedAttempts: { type: Number, default: 0 },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     lastAccessedAt: { type: Date, default: null },
