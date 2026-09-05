@@ -8,7 +8,7 @@ import {
   mergeMetalRates,
 } from "../utils/metalPricing.js";
 
-function map(req, p, metalRates) {
+export function mapProduct(req, p, metalRates) {
   const o = p.toObject ? p.toObject() : p;
   const attributes = mapToObject(o.attributes);
   const specifications = mapToObject(o.specifications);
@@ -67,7 +67,7 @@ function map(req, p, metalRates) {
   return base;
 }
 
-async function loadMetalRates() {
+export async function loadMetalRates() {
   const raw = await getSettingValue("metalRates", null);
   return mergeMetalRates(raw);
 }
@@ -141,6 +141,24 @@ function normalizeProductBody(body, req) {
   }
 
   if (next.categoryId === "") next.categoryId = null;
+  if (Array.isArray(next.categoryIds)) {
+    next.categoryIds = next.categoryIds.map((id) => (typeof id === "string" ? new (require("mongoose").Types.ObjectId)(id) : id));
+    next.categoryId = next.categoryIds[0] || null;
+  } else if (Array.isArray(next.categoryId)) {
+    next.categoryIds = next.categoryId.map((id) => (typeof id === "string" ? new (require("mongoose").Types.ObjectId)(id) : id));
+    next.categoryId = next.categoryIds[0] || null;
+  } else if (next.categoryId && !Array.isArray(next.categoryId)) {
+    next.categoryIds = [next.categoryId];
+  }
+  if (Array.isArray(next.category)) {
+    next.categories = next.category.map((c) => String(c).trim()).filter(Boolean);
+    next.category = next.categories[0] || "";
+  } else if (typeof next.category === "string") {
+    next.categories = [next.category].filter(Boolean);
+  }
+  if (Array.isArray(next.categories) && !next.category) {
+    next.category = next.categories[0] || "";
+  }
 
   normalizeImages(next, req);
   return next;
@@ -190,22 +208,24 @@ function normalizeImages(body, req) {
 }
 
 async function attachCategoryMeta(body) {
-  if (!body.categoryId && !body.category) return body;
-  let cat = null;
-  if (body.categoryId) {
-    cat = await Category.findById(body.categoryId).catch(() => null);
+  if (!body.categoryIds?.length && !body.categoryId && !body.category) return body;
+  const ids = Array.isArray(body.categoryIds)
+    ? body.categoryIds
+    : body.categoryId
+      ? [body.categoryId]
+      : [];
+  const cats = await Category.find({ _id: { $in: ids } }).catch(() => []);
+  const names = cats.map((c) => c.name).filter(Boolean);
+  if (names.length) {
+    body.categories = names;
+    body.category = names[0];
   }
-  if (!cat && body.category) {
-    cat =
-      (await Category.findOne({ name: new RegExp(`^${body.category}$`, "i") })) ||
-      (await Category.findOne({ slug: String(body.category).toLowerCase() }));
-  }
-  if (cat) {
-    body.category = cat.name;
-    body.categoryId = cat._id;
-    body.jewelryType = cat.jewelryType || body.jewelryType || "";
-    if (!body.variantAttribute && cat.variantAttribute) {
-      body.variantAttribute = cat.variantAttribute;
+  if (cats.length) {
+    body.categoryIds = cats.map((c) => c._id);
+    const primary = cats[0];
+    body.jewelryType = primary.jewelryType || body.jewelryType || "";
+    if (!body.variantAttribute && primary.variantAttribute) {
+      body.variantAttribute = primary.variantAttribute;
     }
   }
   return body;
@@ -258,7 +278,7 @@ export async function getProducts(req, res, next) {
 
     const rates = await loadMetalRates();
     const products = await Product.find(filter).sort({ createdAt: -1 });
-    res.json(products.map((p) => map(req, p, rates)));
+    res.json(products.map((p) => mapProduct(req, p, rates)));
   } catch (err) {
     next(err);
   }
@@ -275,7 +295,7 @@ export async function getProduct(req, res, next) {
       return res.status(404).json({ message: "Product not found" });
     }
     const rates = await loadMetalRates();
-    res.json(map(req, product, rates));
+    res.json(mapProduct(req, product, rates));
   } catch (err) {
     next(err);
   }
@@ -299,11 +319,13 @@ export async function createProduct(req, res, next) {
     if (product.manageStock !== false) {
       await syncProductInventory(product);
     }
-    if (product.categoryId) {
-      await Category.findByIdAndUpdate(product.categoryId, { $inc: { productCount: 1 } });
+    if (product.categoryIds?.length) {
+      for (const cid of product.categoryIds) {
+        await Category.findByIdAndUpdate(cid, { $inc: { productCount: 1 } }).catch(() => {});
+      }
     }
     const rates = await loadMetalRates();
-    res.status(201).json(map(req, product, rates));
+    res.status(201).json(mapProduct(req, product, rates));
   } catch (err) {
     next(err);
   }
@@ -328,7 +350,7 @@ export async function updateProduct(req, res, next) {
       await syncProductInventory(product);
     }
     const rates = await loadMetalRates();
-    res.json(map(req, product, rates));
+    res.json(mapProduct(req, product, rates));
   } catch (err) {
     next(err);
   }
@@ -340,8 +362,9 @@ export async function deleteProduct(req, res, next) {
       (await Product.findOneAndDelete({ sku: req.params.id })) ||
       (await Product.findByIdAndDelete(req.params.id).catch(() => null));
     if (!product) return res.status(404).json({ message: "Product not found" });
-    if (product.categoryId) {
-      await Category.findByIdAndUpdate(product.categoryId, { $inc: { productCount: -1 } });
+    const ids = Array.isArray(product.categoryIds) ? product.categoryIds : product.categoryId ? [product.categoryId] : [];
+    for (const cid of ids) {
+      await Category.findByIdAndUpdate(cid, { $inc: { productCount: -1 } }).catch(() => {});
     }
     res.json({ message: "Product deleted" });
   } catch (err) {

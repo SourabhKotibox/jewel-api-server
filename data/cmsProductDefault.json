@@ -7,9 +7,9 @@
   "shareLabel": "Share",
   "wishlistLabel": "Save to Wishlist",
   "shippingTitle": "Shipping & Delivery",
-  "shippingBody": "Free insured shipping on eligible orders. Made-to-order pieces ship within the stated timeline.",
+  "shippingBody": "<p>Free insured shipping on eligible orders. Made-to-order pieces ship within the stated timeline.</p><ul><li><strong>Complimentary Insured Delivery:</strong> Sent via secure, fully-insured logistics partners in tamper-proof security cases directly to your hand.</li><li><strong>India Shipping:</strong> 3-5 working days for Ready-to-Ship items. 14-20 working days for Custom Orders.</li><li><strong>Worldwide Shipping:</strong> Free shipping outside India on orders above ₹200,000.</li></ul>",
   "returnsTitle": "Returns & Buyback",
-  "returnsBody": "Lifetime buyback available on hallmarked gold jewellery as per store policy.",
+  "returnsBody": "<p>Lifetime buyback available on hallmarked gold jewellery as per store policy.</p><ul><li><strong>100% Certified Diamonds:</strong> Sourced ethically and individually evaluated by leading SGL/IGI gemstone laboratories.</li><li><strong>22KT BIS Hallmark:</strong> Crafted exclusively in gold certified by Govt. approved hallmarking centers.</li><li><strong>Lifetime Buyback:</strong> Insured exchange values at current gold & diamond rates across all our showrooms.</li></ul>",
   "sectionLayout": {
     "hidden": [],
     "order": ["actions", "info", "shipping", "completeLook"],
