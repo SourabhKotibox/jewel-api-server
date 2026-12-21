@@ -46,6 +46,7 @@ export function mapProduct(req, p, metalRates) {
     ...o,
     id: o.sku || String(o._id),
     images: (o.images || []).map(resolveImageUrl),
+    videos: (Array.isArray(o.videos) ? o.videos : []).map(resolveImageUrl),
     attributes,
     specifications,
     variants,
@@ -94,7 +95,7 @@ function coerceBool(v) {
   return !!v;
 }
 
-function normalizeProductBody(body, req) {
+export function normalizeProductBody(body, req) {
   const next = { ...body };
 
   if (typeof next.price === "string") next.price = Number(next.price);
@@ -172,6 +173,7 @@ function normalizeProductBody(body, req) {
   }
 
   normalizeImages(next, req);
+  normalizeVideos(next);
   return next;
 }
 
@@ -186,12 +188,37 @@ function stripOrigin(url) {
   }
 }
 
+function normalizeVideos(body) {
+  if (body.videos == null) return;
+  body.videos = coerceUrlList(body.videos);
+}
+
+function coerceUrlList(value) {
+  if (Array.isArray(value)) {
+    return value.map(String).filter(Boolean).map(stripOrigin);
+  }
+  if (typeof value !== "string") return [];
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) {
+      return parsed.map(String).filter(Boolean).map(stripOrigin);
+    }
+  } catch {
+    // newline-separated URLs
+  }
+  return String(value)
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map(stripOrigin);
+}
+
 function normalizeImages(body, req) {
-  if (req.files?.length) {
+  if (req?.files?.length) {
     body.images = req.files.map((f) => fileUrl(f.filename));
     return;
   }
-  if (req.file) {
+  if (req?.file) {
     body.images = [fileUrl(req.file.filename)];
     return;
   }

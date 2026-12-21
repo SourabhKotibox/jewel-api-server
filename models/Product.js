@@ -36,6 +36,8 @@ const productSchema = new mongoose.Schema(
     tag: { type: String, default: "Made to Order" },
     celeb: String,
     images: [String],
+    /** Product video URLs. Optional; existing products without the field read as []. */
+    videos: { type: [String], default: [] },
     isPolki: Boolean,
     isDiamond: Boolean,
     isBridal: Boolean,

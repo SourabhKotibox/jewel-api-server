@@ -2,7 +2,7 @@ import { Router } from "express";
 import path from "path";
 import fs from "fs";
 import { protect, adminOnly } from "../middleware/auth.js";
-import { upload, UPLOAD_DIR, fileUrl } from "../middleware/upload.js";
+import { upload, UPLOAD_DIR, fileUrl, videoUploadSingle } from "../middleware/upload.js";
 import MediaAsset from "../models/MediaAsset.js";
 
 const router = Router();
@@ -20,6 +20,30 @@ router.post("/", protect, adminOnly, upload.single("file"), async (req, res, nex
       name: req.body.name || req.file.originalname,
       url,
       type,
+      size: `${(req.file.size / 1024).toFixed(0)} KB`,
+      used: req.body.used || "",
+    });
+    res.status(201).json({
+      id: String(asset._id),
+      url,
+      name: asset.name,
+      type: asset.type,
+      size: asset.size,
+      absoluteUrl: `${req.protocol}://${req.get("host")}${url}`,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/video", protect, adminOnly, videoUploadSingle, async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ message: "No file uploaded" });
+    const url = fileUrl(req.file.filename);
+    const asset = await MediaAsset.create({
+      name: req.body.name || req.file.originalname,
+      url,
+      type: "Video",
       size: `${(req.file.size / 1024).toFixed(0)} KB`,
       used: req.body.used || "",
     });
