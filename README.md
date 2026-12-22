@@ -29,11 +29,17 @@ JWT payload includes `portal: "admin" | "user"`.
 - Customer: `customer@madhujewellery.com` / `customer123`
 
 ## Uploads (Multer)
-- `POST /api/upload` — single file (admin JWT)
-- `POST /api/upload/multiple` — up to 12 files
-- Static: `GET /uploads/:filename`
-- Product create/update accepts `images` multipart
+- `POST /api/upload` — single file, form field `file` (admin JWT). Images, PDF, and video up to **12 MB**.
+- `POST /api/upload/multiple` — up to 12 files, form field `files` (same 12 MB limit).
+- `POST /api/upload/video` — one product video, form field `file` (admin JWT).
+  - MIME: `video/mp4`, `video/webm`, `video/quicktime` (extensions `.mp4`, `.webm`, `.mov`)
+  - Max size: **50 MB**
+  - `201` JSON: `{ id, url, name, type: "Video", size, absoluteUrl }` (`url` is `/uploads/<file>`)
+- Static: `GET /uploads/:filename` (video files are served with `video/mp4`, `video/webm`, or `video/quicktime` and `Accept-Ranges: bytes`)
+- Product create/update accepts `images` multipart and a `videos` array of URL strings (JSON array, JSON string, or newline-separated). Omit `videos` to leave existing videos unchanged.
 - Category accepts `img` multipart
+
+If nginx (or another reverse proxy) sits in front of this API, set `client_max_body_size` to at least `50m` (for example `60m`) on the EC2 server. The nginx default is `1m`, which rejects video uploads before they reach Node.
 
 ## Entity CRUD (admin JWT)
 `/api/inventory` `/api/attributes` `/api/invoices` `/api/shipments` `/api/refunds`

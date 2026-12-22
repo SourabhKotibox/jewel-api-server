@@ -52,7 +52,7 @@ import {
   jewelryTypeRoutes,
 } from "./routes/entityRoutes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
-import { UPLOAD_DIR } from "./middleware/upload.js";
+import { UPLOAD_DIR, uploadStaticOptions } from "./middleware/upload.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, ".env") });
@@ -64,7 +64,7 @@ const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/madhu_jewe
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
-app.use("/uploads", express.static(UPLOAD_DIR));
+app.use("/uploads", express.static(UPLOAD_DIR, uploadStaticOptions()));
 
 app.get("/api/health", (_req, res) => {
   res.json({
